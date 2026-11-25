@@ -40,7 +40,7 @@ dl.facts dt{color:var(--muted);font-size:.76rem}dl.facts dd{margin:0}
 .chart{position:relative;min-height:320px}
 .tip{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.15);padding:6px 9px;font-size:.78rem;pointer-events:none;white-space:nowrap;top:24px}
 .sw{display:inline-block;width:.6rem;height:.6rem;border-radius:2px;margin-right:.35rem}
-.lbar-total{font-family:Georgia,"Times New Roman",serif;font-size:1.6rem;margin:0 0 10px}.lbar-total .sub{display:block;font-family:system-ui,sans-serif;font-size:.75rem;color:var(--muted);margin-bottom:2px}.lbar{position:relative;isolation:isolate;display:flex;gap:0;height:26px;padding:0;border-radius:999px;border:none;box-shadow:none}.lbar .seg{position:relative;height:100%;min-width:4px;border-radius:0;border:none;box-shadow:0 0 4px var(--g),0 0 9px var(--g);display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:600;color:#fff;text-shadow:0 0 4px rgba(0,0,0,.6);overflow:hidden;white-space:nowrap}.lbar .seg:first-child{border-radius:999px 0 0 999px}.lbar .seg:last-child{border-radius:0 999px 999px 0}.lbar .seg:only-child{border-radius:999px}.lbar .seg::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--g);z-index:1}.lbar .seg span{position:relative;z-index:2}.lbar .seg.empty{background:var(--line);box-shadow:none;border-color:var(--line);color:var(--muted);text-shadow:none;width:100%}.lbar-legend{flex-direction:row;flex-wrap:wrap;gap:8px 18px;margin-top:12px;min-width:0}.lbar-legend .sw{box-shadow:0 0 4px var(--g)}
+.lbar-total{font-family:Georgia,"Times New Roman",serif;font-size:1.6rem;margin:0 0 10px}.lbar-total .sub{display:block;font-family:system-ui,sans-serif;font-size:.75rem;color:var(--muted);margin-bottom:2px}.lbar{position:relative;isolation:isolate;display:flex;gap:0;height:12px;padding:0;border-radius:999px;border:none;box-shadow:none}.lbar .seg{position:relative;height:100%;min-width:4px;border-radius:0;border:none;box-shadow:0 0 4px var(--g),0 0 9px var(--g);display:flex;align-items:center;justify-content:center;font-size:.6rem;line-height:1;font-weight:600;color:#fff;text-shadow:0 0 4px rgba(0,0,0,.6);overflow:hidden;white-space:nowrap}.lbar .seg:first-child{border-radius:999px 0 0 999px}.lbar .seg:last-child{border-radius:0 999px 999px 0}.lbar .seg:only-child{border-radius:999px}.lbar .seg::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--g);z-index:1}.lbar .seg span{position:relative;z-index:2}.lbar .seg.empty{background:var(--line);box-shadow:none;border-color:var(--line);color:var(--muted);text-shadow:none;width:100%}.lbar-legend{flex-direction:row;flex-wrap:wrap;gap:8px 18px;margin-top:12px;min-width:0}.lbar-legend .sw{box-shadow:0 0 4px var(--g)}
 .donut-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:18px}.donut-block h3{margin:0 0 8px;font-size:.9rem;font-weight:600;color:var(--muted)}.donut-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:18px}.donut-wrap svg{width:200px;height:200px;flex:0 0 200px}.donut-legend{display:flex;flex-direction:column;gap:8px;font-size:.9rem;min-width:200px}.donut-legend .row{display:flex;align-items:center;gap:8px}.donut-legend .sw{width:12px;height:12px;border-radius:3px;flex:0 0 12px}.donut-legend .sub{color:var(--muted);font-size:.8rem}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.78rem;color:var(--muted)}
 .status{font-size:.82rem;color:var(--muted)}
@@ -103,6 +103,8 @@ dl.facts dt{color:var(--muted);font-size:.76rem}dl.facts dd{margin:0}
       <div class="card tile"><span class="l"><span id="t_total_lbl">Posición</span><span id="t_total_suf"> + comisiones</span></span><span class="v" id="t_total">—</span><span class="note" id="t_total_n"></span></div>
       <div class="card tile"><span class="l"><span id="t_vshold_lbl">v3</span> frente a HODL</span><span class="v" id="t_vshold">—</span><span class="note" id="t_vshold_n"></span></div>
       <div class="card tile"><span class="l">Valor actual HODL</span><span class="v" id="t_hold">—</span><span class="note" id="t_hold_n"></span></div>
+      <div class="card tile"><span class="l" id="t_holdB_l">HODL 100% token 1</span><span class="v" id="t_holdB">—</span><span class="note" id="t_holdB_n"></span></div>
+      <div class="card tile"><span class="l" id="t_holdQ_l">HODL 100% token 2</span><span class="v" id="t_holdQ">—</span><span class="note" id="t_holdQ_n"></span></div>
       <div class="card tile"><span class="l">Estado del rango</span><span class="v" id="t_range">—</span><span class="note" id="t_range_n"></span><span class="note" id="t_range_p" style="white-space:pre-line;font-size:.72rem"></span></div>
       <div class="card tile"><span class="l">Eficiencia de capital vs pool básica</span><span class="v" id="t_eff">—</span><span class="note" id="t_eff_n"></span></div>
     </section>
@@ -725,6 +727,17 @@ function render() {
   txt('t_vshold_n', (v3.vsHold >= 0 ? 'Ganancia' : 'Pérdida') + ' vs HODL con rendimientos: ' + sPct(vsPct) + ' · Pérdida impermanente sin rendimientos: ' + sPct(il));
   txt('t_hold', usd(holdTot));
   cls(txt('t_hold_n', amt(m.s0.x) + ' ' + B + ' + ' + amt(m.s0.y) + ' ' + Q + ' · ' + sUsd(holdTot - m.capital) + ' (' + sPct((holdTot - m.capital) / m.capital) + ') sobre el capital'), holdTot - m.capital);
+  // HODL con el 100% del capital en un solo activo, comprado al precio de entrada.
+  const eQh = m.entryBaseUsd / m.P0;
+  [['holdB', B, m.capital / m.entryBaseUsd, m.baseUsd], ['holdQ', Q, m.capital / eQh, m.quoteUsd]].forEach(([k, sym, qty, px]) => {
+    const val = qty * px, res = val - m.capital, vsPos = v3.tot - val;
+    txt('t_' + k + '_l', 'HODL 100% ' + sym);
+    const el = $('t_' + k); el.replaceChildren();
+    const a1 = document.createElement('span'); a1.className = 'nowrap'; a1.textContent = usd(val);
+    const b1 = document.createElement('span'); b1.className = 'nowrap small'; b1.textContent = sUsd(res) + ' (' + sPct(res / m.capital) + ')';
+    el.append(a1, b1); cls(b1, res);
+    txt('t_' + k + '_n', amt(qty) + ' ' + sym + ' comprados con ' + usd(m.capital) + ' al precio de entrada · Tu posición ' + (vsPos >= 0 ? 'supera' : 'queda por debajo de') + ' esta opción por ' + usd(Math.abs(vsPos)));
+  });
   const fullR = pos.tl <= -887000 && pos.tu >= 887000;
   const rEl = txt('t_range', Number(pos.liquidity) === 0 ? 'Cerrada' : fullR ? 'Rango completo' : inRange ? 'En rango' : 'Fuera de rango');
   rEl.classList.remove('ok', 'bad'); rEl.classList.add(inRange && Number(pos.liquidity) > 0 ? 'ok' : 'bad');
