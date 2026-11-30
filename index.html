@@ -56,7 +56,7 @@ dl.facts dt{color:var(--muted);font-size:.76rem}dl.facts dd{margin:0}
 <div class="wrap">
   <header>
     <h1 style="text-align:center;width:100%">Monitor de posiciones Aero (Base y Ethereum)</h1>
-    <p class="note">Lee tu posición directamente de la blockchain (redes Base y Ethereum): pools Slipstream (liquidez concentrada) y pools básicas de Aero (antes Aerodrome), en staking (gana AERO) o sin staking (gana comisiones). Precios de Chainlink; AERO según la pool AERO/USDC de Base (en Ethereum las recompensas se pagan en xAERO, canjeable 1:1 por AERO). Tus valores y registros se guardan en este navegador (no se envían a ningún servidor).</p>
+    <p class="note">Lee tu posición directamente de la blockchain (redes Base y Ethereum): pools Slipstream (liquidez concentrada) y pools básicas de Aero (antes Aerodrome), en staking (gana AERO) o sin staking (gana comisiones). Precios de Chainlink; AERO según la pool AERO/USDC de Base (en Ethereum las recompensas se pagan en xAERO, canjeable 1:1 por AERO). Tus valores se guardan en este navegador (no se envían a ningún servidor).</p>
   </header>
 
   <section class="card">
@@ -153,11 +153,6 @@ dl.facts dt{color:var(--muted);font-size:.76rem}dl.facts dd{margin:0}
       </section>
     </div>
 
-    <section class="card">
-      <h2>Registro de entrada</h2>
-      <p class="note">Se guarda un registro por posición en este navegador y se actualiza cada vez que cambias un dato de entrada. Descárgalo como CSV para abrirlo en Excel. Cada navegador o dispositivo guarda sus propios registros.</p>
-      <div class="bar"><button id="btnCsv">Descargar CSV</button><button id="btnClearHist">Borrar registros</button><span class="note" id="histNote"></span></div>
-    </section>
 
     <section class="card">
       <h2>Cómo se calcula</h2>
@@ -253,6 +248,16 @@ function int24_(w) { return Number(BigInt.asIntN(24, big_(w))); }
 function addr_(w) { return '0x' + w.slice(24).toLowerCase(); }
 function isZero_(a) { return /^0x0+$/.test(a); }
 function tag_(block) { return '0x' + Math.max(block, 1).toString(16); }
+/** Bloque de hace ~24 h, calculado con las marcas de tiempo (el ritmo de bloques cambia con el tiempo y entre redes). */
+async function blockAgo_(cur, curTs, secs) {
+  var K = Math.min(cur - 1, 20000);
+  var h = await rpcBatch_([{ method: 'eth_getBlockByNumber', params: ['0x' + (cur - K).toString(16), false] }]);
+  var bt = (curTs - parseInt(h[0].timestamp, 16)) / K;
+  var guess = Math.max(1, cur - Math.round(secs / bt));
+  var g = await rpcBatch_([{ method: 'eth_getBlockByNumber', params: ['0x' + guess.toString(16), false] }]);
+  var err = (curTs - secs) - parseInt(g[0].timestamp, 16);
+  return Math.max(1, guess + Math.round(err / bt));
+}
 function decodeString_(h) {
   try {
     var hex = String(h).replace(/^0x/, ''), w = words_(h), bytes;
@@ -327,7 +332,8 @@ async function readSlipstream_(id, wallet) {
     fees0raw: '0', fees1raw: '0', fees24_0raw: null, fees24_1raw: null, rewardRaw: '0', reward24Raw: null
   };
   pos.staked = !isZero_(gauge) && owner === gauge;
-  var oldTag = tag_(block - N.blocks24);
+  var oldTag = null;
+  try { oldTag = tag_(await blockAgo_(block, pos.ts, 86400)); } catch (e) { /* sin histórico */ }
   if (pos.staked) {
     // En staking: gana AERO; las comisiones de trading van a los poseedores de sAERO.
     pos.mode = 'aero';
@@ -342,6 +348,7 @@ async function readSlipstream_(id, wallet) {
       var er = await rpcBatch_([ec_(gauge, earnData)]);
       pos.rewardRaw = big_(words_(er[0])[0]).toString();
       try {
+        if (!oldTag) throw new Error('sin histórico');
         var eo = await rpcBatch_([ec_(gauge, earnData, null, oldTag)]);
         pos.reward24Raw = (BigInt(pos.rewardRaw) - big_(words_(eo[0])[0])).toString();
       } catch (e) { pos.reward24Raw = null; }
@@ -355,6 +362,7 @@ async function readSlipstream_(id, wallet) {
     var cw = words_(cr[0]);
     pos.fees0raw = big_(cw[0]).toString(); pos.fees1raw = big_(cw[1]).toString();
     try {
+      if (!oldTag) throw new Error('sin histórico');
       var co = await rpcBatch_([ec_(N.nfpm, collect, owner, oldTag)]);
       var ow = words_(co[0]);
       pos.fees24_0raw = (big_(cw[0]) - big_(ow[0])).toString();
@@ -386,7 +394,8 @@ async function readBasic_(pool, wallet) {
   if (factory !== N.vf && factory !== N.sf) throw new Error('Esa dirección no es una pool básica de Aero.');
   var stable = factory === N.sf;
   var total = big_(words_(r[3])[0]);
-  var block = parseInt(r[5].number, 16), oldTag = tag_(block - N.blocks24);
+  var block = parseInt(r[5].number, 16), oldTag = null;
+  try { oldTag = tag_(await blockAgo_(block, parseInt(r[5].timestamp, 16), 86400)); } catch (e) { /* sin histórico */ }
   var t0 = await tokenMeta_(addr_(words_(r[1])[0])), t1 = await tokenMeta_(addr_(words_(r[2])[0]));
   var g = await gaugeOfPool_(pool);
   var lpWallet = BigInt(0), lpStaked = BigInt(0);
@@ -401,6 +410,7 @@ async function readBasic_(pool, wallet) {
     var pf = words_(r[7]);
     pos.fees0raw = big_(pf[0]).toString(); pos.fees1raw = big_(pf[1]).toString();
     try {
+      if (!oldTag) throw new Error('sin histórico');
       var po = words_((await rpcBatch_([ec_(pool, '0x25d2a3f3' + pad_(wallet), null, oldTag)]))[0]);
       pos.fees24_0raw = (big_(pf[0]) - big_(po[0])).toString();
       pos.fees24_1raw = (big_(pf[1]) - big_(po[1])).toString();
@@ -410,6 +420,7 @@ async function readBasic_(pool, wallet) {
       lpStaked = big_(words_(gr[0])[0]);
       pos.rewardRaw = big_(words_(gr[1])[0]).toString();
       try {
+        if (!oldTag) throw new Error('sin histórico');
         var eo = await rpcBatch_([ec_(pos.gauge, '0x008cc262' + pad_(wallet), null, oldTag)]);
         pos.reward24Raw = (BigInt(pos.rewardRaw) - big_(words_(eo[0])[0])).toString();
       } catch (e) { pos.reward24Raw = null; }
@@ -716,7 +727,7 @@ function render() {
   txt('howNote', (isSlip
     ? 'La posición se lee del NFT de Slipstream (contrato Slipstream V3 Deposit) y de su pool. Si el NFT está en el gauge, la posición está en staking: gana AERO (función earned del gauge, con tu wallet como depositante) y sus comisiones de trading van a los poseedores de sAERO. Si no está en staking, cobra comisiones (simulación de collect).'
     : 'La posición se lee de la pool básica: reservas, tu parte de tokens LP en la wallet (comisiones pendientes con pendingFees) y en el gauge (AERO con earned).' + (pos.stablePool ? ' En pools estables el gráfico usa la fórmula de producto constante, así que es aproximado.' : ''))
-    + ' Precios USD: Chainlink para ETH y BTC; USDC, USDbC, USDT y DAI a $1; AERO según la pool básica AERO/USDC. Las cantidades iniciales se calculan con la liquidez actual al precio de entrada. HODL guarda esas cantidades iniciales. La pool básica estimada reparte el capital 50/50 en rango completo con rendimiento = el tuyo ÷ eficiencia de capital. Últimas 24 h = diferencia entre lo acumulado ahora y hace 43.200 bloques. APR = rendimiento / capital × 365 / días.');
+    + ' Precios USD: Chainlink para ETH y BTC; USDC, USDbC, USDT y DAI a $1; AERO según la pool básica AERO/USDC. Las cantidades iniciales se calculan con la liquidez actual al precio de entrada. HODL guarda esas cantidades iniciales. La pool básica estimada reparte el capital 50/50 en rango completo con rendimiento = el tuyo ÷ eficiencia de capital. Últimas 24 h = diferencia entre lo acumulado ahora y hace 24 horas (el bloque se busca por su hora). APR = rendimiento / capital × 365 / días.');
   cls(txt('t_total_n', sUsd(v3.res) + ' (' + sPct(v3.res / m.capital) + ') sobre ' + usd(m.capital)), v3.res);
   const vh = $('t_vshold'); vh.replaceChildren();
   const vsPct = holdTot > 0 ? v3.vsHold / holdTot : 0;
@@ -969,23 +980,7 @@ $('btnInvert').addEventListener('click', () => {
 });
 let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
 
-// ---------- registro de entrada ----------
-async function persistEntry() {
-  if (!current || !current.entry) return;
-  try { const r = await server('saveEntry', current.entry); $('histNote').textContent = 'Registro guardado (' + r.count + (r.count === 1 ? ' posición' : ' posiciones') + ' en este navegador).'; }
-  catch (e) { $('histNote').textContent = 'No se pudo guardar el registro: ' + e.message; }
-}
-$('btnClearHist').addEventListener('click', async () => {
-  if (!confirm('¿Borrar todos los registros de entrada guardados en este navegador?')) return;
-  await server('clearEntries'); $('histNote').textContent = 'Registros borrados.';
-});
-$('btnCsv').addEventListener('click', async () => {
-  const csv = await server('entriesCsv');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'registros-aero.csv'; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-});
+function persistEntry() {} // el cuadro "Registro de entrada" se eliminó
 
 $('chkFees').addEventListener('change', () => { if (current) render(); });
 
