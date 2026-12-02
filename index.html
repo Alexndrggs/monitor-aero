@@ -468,9 +468,8 @@ async function positionsOf(wallet, net) {
   if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error('Dirección no válida');
   var w = wallet.toLowerCase();
   var n = Number(big_(words_((await rpcBatch_([ec_(N.nfpm, '0x70a08231' + pad_(w))]))[0])[0]));
-  n = Math.min(n, 50);
   if (!n) return [];
-  var idCalls = []; for (var i = 0; i < n; i++) idCalls.push(ec_(N.nfpm, '0x2f745c59' + pad_(w) + hexN_(i)));
+  var idCalls = []; for (var i = Math.max(0, n - 50); i < n; i++) idCalls.push(ec_(N.nfpm, '0x2f745c59' + pad_(w) + hexN_(i))); // las 50 más recientes
   var ids = (await rpcBatch_(idCalls)).map(function (h) { return big_(words_(h)[0]).toString(); });
   var ps = await rpcBatch_(ids.map(function (id) { return ec_(N.nfpm, '0x99fbab88' + hexN_(id)); }));
   return ids.map(function (id, i) { var p = words_(ps[i]); return { id: id, tickSpacing: int24_(p[4]), active: big_(p[7]) > BigInt(0) }; });
@@ -970,8 +969,9 @@ $('btnWallet').addEventListener('click', async () => {
     const net = $('pnet').value;
     const list = await positionsOf(w, net);
     const box = $('found'); box.replaceChildren();
-    list.forEach((p) => { const c = document.createElement('span'); c.className = 'chip'; c.textContent = '#' + p.id + ' · tick ' + p.tickSpacing + ' · ' + (p.active ? 'activa' : 'vacía'); c.addEventListener('click', () => { setSel(net + ':slip:' + p.id); load(net + ':slip:' + p.id); }); box.appendChild(c); });
-    status((list.length ? (list.length === 1 ? 'Encontrada 1 posición Slipstream sin staking. Púlsala para cargarla. ' : 'Encontradas ' + list.length + ' posiciones Slipstream sin staking. Pulsa una para cargarla. ') : 'No hay posiciones Slipstream sin staking en esta wallet. ') + 'Las que están en staking las guarda el gauge: cárgalas con su ID y tu wallet.');
+    const activas = list.filter((p) => p.active), vacias = list.length - activas.length; // solo posiciones con liquidez
+    activas.forEach((p) => { const c = document.createElement('span'); c.className = 'chip'; c.textContent = '#' + p.id + ' · tick ' + p.tickSpacing; c.addEventListener('click', () => { setSel(net + ':slip:' + p.id); load(net + ':slip:' + p.id); }); box.appendChild(c); });
+    status((activas.length ? (activas.length === 1 ? 'Encontrada 1 posición Slipstream activa sin staking. Púlsala para cargarla. ' : 'Encontradas ' + activas.length + ' posiciones Slipstream activas sin staking. Pulsa una para cargarla. ') : 'No hay posiciones Slipstream activas sin staking en esta wallet. ') + (vacias ? 'Se ocultaron ' + vacias + (vacias === 1 ? ' posición cerrada. ' : ' posiciones cerradas. ') : '') + 'Las que están en staking las guarda el gauge: cárgalas con su ID y tu wallet.');
   } catch (e) { status('No se pudo buscar: ' + e.message, true); }
 });
 const bind = (id, key, num) => $(id).addEventListener('change', () => {
